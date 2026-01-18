@@ -1,0 +1,32 @@
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translate3d(0, 40px, 0);
+    }
+    to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+    }
+}
+
+.animate-fade-in-up {
+    animation-name: fadeInUp;
+    animation-duration: 0.8s;
+    animation-fill-mode: both;
+}
+
+/* Custom Radio Button Styling */
+.radio-label {
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.radio-input:checked + .radio-circle {
+    background-color: #4f46e5; /* indigo-600 */
+    border-color: #4f46e5;
+    color: white;
+}
+
+.radio-circle {
+    transition: all 0.2s ease;
+}

@@ -1,0 +1,27 @@
+{
+  "name": "meowbti",
+  "version": "1.0.0",
+  "description": "MeowBTI - Cat Personality Analysis Test",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": [
+    "cat",
+    "mbti",
+    "personality",
+    "test",
+    "ai",
+    "openai"
+  ],
+  "author": "MeowBTI Team",
+  "license": "ISC",
+  "dependencies": {
+    "@supabase/supabase-js": "^2.90.1",
+    "axios": "^1.13.2",
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.3",
+    "express": "^5.2.1",
+    "node-fetch": "^3.3.2"
+  }
+}
