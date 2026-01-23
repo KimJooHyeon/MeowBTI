@@ -1,6 +1,6 @@
 const express = require('express');
 const cors = require('cors');
-const axios = require('axios');
+
 require('dotenv').config();
 const { createClient } = require('@supabase/supabase-js');
 
@@ -39,32 +39,7 @@ app.post('/save-result', async (req, res) => {
     }
 });
 
-app.post('/analyze', async (req, res) => {
-    try {
-        console.log('Incoming Request Body:', JSON.stringify(req.body, null, 2));
-
-        // Direct proxy to Chat Completions API
-        const response = await axios.post('https://api.openai.com/v1/chat/completions', req.body, {
-            headers: {
-                'Authorization': `Bearer ${process.env.OPENAI_API_KEY}`,
-                'Content-Type': 'application/json'
-            }
-        });
-
-        // Log success but keep it clean
-        console.log(`Success with model: ${req.body.model}`);
-        res.json(response.data);
-
-    } catch (error) {
-        console.error('Proxy Error:', error.response?.data || error.message);
-        if (error.response) {
-            console.error('Response Data:', error.response.data);
-            res.status(error.response.status).json(error.response.data);
-        } else {
-            res.status(500).json({ error: { message: error.message } });
-        }
-    }
-});
+// Endpoint removed. AI Logic is now client-side static.
 
 app.listen(PORT, () => {
     console.log(`Proxy server running on http://localhost:${PORT}`);

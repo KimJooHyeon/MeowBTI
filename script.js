@@ -214,6 +214,40 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const downloadBtn = document.getElementById('download-card-btn');
+    const restartBtn = document.getElementById('restart-btn');
+
+    if (restartBtn) {
+        restartBtn.addEventListener('click', resetTest);
+    }
+
+    function resetTest() {
+        // 1. Reset Data
+        userAnswers = {};
+
+        // 2. Reset UI - Questions
+        document.querySelectorAll('.option-btn').forEach(btn => {
+            btn.classList.remove('border-orange-500', 'bg-orange-50', 'ring-2', 'ring-orange-200');
+            const icon = btn.querySelector('span:first-child');
+            icon.classList.remove('bg-orange-500', 'text-white');
+            icon.classList.add('bg-gray-100', 'text-gray-500');
+        });
+
+        // 3. Reset UI - Progress
+        updateProgress();
+
+        // 4. Toggle Sections
+        resultSection.classList.add('hidden');
+        document.querySelector('main').style.display = 'block';
+
+        // 5. Restore Header Info (Progress was hidden)
+        const header = document.querySelector('header');
+        if (header && header.lastElementChild) {
+            header.lastElementChild.style.display = 'block';
+        }
+
+        // 6. Scroll to Top
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
 
     // ... (rest of rendering logic unchanged)
 
@@ -280,45 +314,94 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
         }
-        processWithAI(userAnswers);
+        processResults(userAnswers);
     });
 
     // Removed manual save button listener
     // saveDbBtn.addEventListener...
 
-    async function processWithAI(answers) {
+    // Static Archetype Data
+    const CAT_ARCHETYPES = {
+        "Extraversion": {
+            id: "idol",
+            title: "🎤 우주대스타 아이돌냥",
+            sub_title: "이 구역의 주인공은 나야",
+            persona: "어딜 가나 시선 집중! 숨길 수 없는 끼와 매력으로 집사의 갤러리를 점령하는 타고난 연예인입니다. 관심을 받을수록 털에 윤기가 흐르는 관종력 만렙 고양이!",
+            tags: ["핵인싸", "무대체질", "애교장인"],
+            compatibility: {
+                good: { id: "healer", name: "🩹 말랑콩떡 테라피냥" },
+                bad: { id: "artist", name: "🎨 방구석 예술가냥" }
+            }
+        },
+        "Conscientiousness": {
+            id: "scholar",
+            title: "⚖️ 엄근진 냥판사",
+            sub_title: "빈틈없는 묘생 관리자",
+            persona: "오차 없는 배식 시간과 흐트러짐 없는 그루밍을 중요시하는 묘생의 판사님입니다. 집사의 게으름을 용납하지 않는 엄격한 관리 감독관!",
+            tags: ["완벽주의", "규칙왕", "깔끔대장"],
+            compatibility: {
+                good: { id: "healer", name: "🩹 말랑콩떡 테라피냥" },
+                bad: { id: "adventurer", name: "🚀 4차원 우주비행냥" }
+            }
+        },
+        "Openness": {
+            id: "adventurer",
+            title: "🚀 4차원 우주비행냥",
+            sub_title: "지구 밖 호기심 대장",
+            persona: "평범한 캣타워는 거절한다! 냉장고 위, 장롱 꼭대기, 그 너머의 우주까지 탐사하고 싶은 엉뚱발랄 모험가입니다.",
+            tags: ["호기심천국", "엉뚱발랄", "탐험가"],
+            compatibility: {
+                good: { id: "idol", name: "🎤 우주대스타 아이돌냥" },
+                bad: { id: "scholar", name: "⚖️ 엄근진 냥판사" }
+            }
+        },
+        "Agreeableness": {
+            id: "healer",
+            title: "🩹 말랑콩떡 테라피냥",
+            sub_title: "존재 자체가 힐링",
+            persona: "골골송 면허 1급 보유자. 집사가 슬퍼 보이면 조용히 다가와 꾹꾹이로 위로해주는 날개 없는 천사입니다.",
+            tags: ["천사표", "평화주의자", "골골송장인"],
+            compatibility: {
+                good: { id: "scholar", name: "⚖️ 엄근진 냥판사" },
+                bad: { id: "artist", name: "🎨 방구석 예술가냥" }
+            }
+        },
+        "Neuroticism": {
+            id: "artist",
+            title: "🎨 방구석 예술가냥",
+            sub_title: "고독을 즐기는 낭만 고양이",
+            persona: "풍부한 감수성을 가진 예민한 예술가. 혼자만의 시간을 존중해 주지 않으면 하악질을 할 수 있지만, 마음을 열면 누구보다 섬세한 사랑꾼입니다.",
+            tags: ["새벽감성", "예민보스", "츤데레"],
+            compatibility: {
+                good: { id: "healer", name: "🩹 말랑콩떡 테라피냥" },
+                bad: { id: "idol", name: "🎤 우주대스타 아이돌냥" }
+            }
+        }
+    };
+
+    async function processResults(answers) {
         // Show Loading with Dynamic Messages
         loadingOverlay.classList.remove('hidden');
         const loadingMessages = [
             "답변 데이터를 분석하고 있습니다...",
             "5대 성향 점수를 정밀 계산 중입니다...",
             "당신의 무의식 패턴을 탐색하고 있습니다...",
-            "30가지 세부 요인을 분석 중입니다...",
-            "당신에게 딱 맞는 아키타입을 찾고 있습니다...",
             "최종 리포트를 작성하는 중입니다..."
         ];
 
-        const loadingText = loadingOverlay.querySelector('p.text-xl'); // The main loading text
+        const loadingText = loadingOverlay.querySelector('p.text-xl');
         let msgIndex = 0;
 
         const loadingInterval = setInterval(() => {
             msgIndex = (msgIndex + 1) % loadingMessages.length;
             loadingText.textContent = loadingMessages[msgIndex];
-        }, 2500); // Change text every 2.5s
-
-        // Fix Question 10 Score Typo (5 -> 4)
-        // Actually, let's normalize this in the object definition if possible, 
-        // but here I am editing `processWithAI` mostly.
-
-        // ... inside processWithAI ...
+        }, 1000);
 
         // 1. Calculate Standard Big5 Scores Client-side
         const rawScores = { Extraversion: 0, Agreeableness: 0, Conscientiousness: 0, Neuroticism: 0, Openness: 0 };
         const maxScores = { Extraversion: 0, Agreeableness: 0, Conscientiousness: 0, Neuroticism: 0, Openness: 0 };
 
-        // We need to iterate over ALL questions to get max score, and User Answers for actual score
         questions.forEach(q => {
-            // Find max score for this question (assuming 4 is max)
             const qMax = Math.max(...q.options.map(o => o.score));
             maxScores[q.trait] += qMax;
 
@@ -330,160 +413,70 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const calculatedScores = {};
         for (const trait in rawScores) {
-            // Calculate percentage and round
             const percent = Math.round((rawScores[trait] / maxScores[trait]) * 100);
             calculatedScores[trait] = percent;
         }
 
-        const answerSummary = questions.map(q => {
-            const ans = answers[q.id];
-            return `Q${q.id}. ${q.text} -> 선택: "${ans.text}" (점수: ${ans.score}, 성향: ${q.trait})`;
-        }).join('\n');
+        // 2. Determine Archetype (Highest Score)
+        // If tie, simplified priority: Openness > Conscientiousness > Extraversion > Agreeableness > Neuroticism
+        const priority = ['Openness', 'Conscientiousness', 'Extraversion', 'Agreeableness', 'Neuroticism'];
 
-        const scoreSummary = Object.entries(calculatedScores)
-            .map(([k, v]) => `${k}: ${v}점`)
-            .join(', ');
+        let highestTrait = priority[0];
+        let maxVal = -1;
 
-        const systemPrompt = `
-너는 고양이 심리학자이자 성격 분석가야. 사용자가 선택한 행동 패턴을 분석해서 가장 잘 어울리는 **고양이 '직업/역할' (Role)**을 찾아줘.
-
-**중요: 이미 계산된 성향 점수가 있다. 이 점수를 기반으로 결과를 생성해.**
-[계산된 성향 점수]: ${scoreSummary}
-
-답변은 무조건 귀엽고, 통통 튀는 **"판타지 고양이 세계관"** 느낌으로 작성해줘. "평범한 품종" 대신 아래 5가지 특별한 고양이 중 하나를 선택해.
-
-**반드시 타이틀 앞에 어울리는 이모지를 붙여줘!** (예: 🚀 4차원 우주비행냥)
-
-**분석 가능한 묘생 아키타입 (5가지 Archetype):**
-1. **idol** (외향성↑): "🎤 우주대스타 아이돌냥". 관종력 만렙, 팬서비스 확실, 어딜 가나 센터 본능. (핵인싸)
-2. **scholar** (성실성↑): "⚖️ 엄근진 냥판사". 칼 같은 루틴, 흐트러짐 없는 털 관리, 츄르 정량 배식 준수. (규칙왕)
-3. **adventurer** (개방성↑): "🚀 4차원 우주비행냥". 캣타워 정복은 시시해, 지구 밖 호기심 대장. (엉뚱발랄)
-4. **healer** (친화성↑): "🩹 말랑콩떡 테라피냥". 골골송 면허 1급 보유, 꾹꾹이로 집사 마음 치료. (천사)
-5. **artist** (신경성↑): "🎨 방구석 예술가냥". 예민한 감수성, 혼자만의 시간 중요, 새벽 감성 폭발. (고독한 천재)
-
-**JSON 구조 (Strict):**
-{
-  "cat_breed_id": "idol" | "scholar" | "adventurer" | "healer" | "artist",
-  "breed_title": "타이틀 (예: 🎤 우주대스타 아이돌냥)",
-  "sub_title": "서브 타이틀 (예: 이 구역의 주인공은 나야)",
-  "one_line_persona": "사용자의 선택을 기반으로 고양이의 성격을 1문장으로 귀엽게 요약",
-  "tags": ["태그1", "태그2", "태그3"],
-  "main_scores": { 
-    // 아래 점수는 계산된 입력 점수(${scoreSummary})를 그대로 사용하거나, 문맥에 맞게 약간 조정해.
-    "Extraversion": { "score": 0-100, "description": "..." },
-    "Agreeableness": { "score": 0-100, "description": "..." },
-    "Conscientiousness": { "score": 0-100, "description": "..." },
-    "Neuroticism": { "score": 0-100, "description": "..." },
-    "Openness": { "score": 0-100, "description": "..." }
-  },
-  "compatibility": {
-    "good": { "id": "유형ID (예: healer)", "name": "유형 이름 (예: 🩹 말랑콩떡 테라피냥)" },
-    "bad": { "id": "유형ID (예: scholar)", "name": "유형 이름 (예: ⚖️ 엄근진 냥판사)" }
-  }
-}
-`;
-
-        const userPrompt = `사용자의 행동 데이터:\n${answerSummary}\n\n계산된 점수:\n${scoreSummary}`;
-
-
-        try {
-            // Use local proxy to avoid CORS (Run 'node server.js' in terminal)
-
-            const requestConfig = {
-                model: 'gpt-4o-mini',
-                max_tokens: 4000,
-                temperature: 0.7,
-                response_format: { type: "json_object" },
-                messages: [
-                    { role: "system", content: systemPrompt },
-                    { role: "user", content: userPrompt }
-                ]
-            };
-
-            console.log("OpenAI Payload being sent:", requestConfig);
-
-            const response = await fetch('http://localhost:3000/analyze', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify(requestConfig)
-            });
-
-            clearInterval(loadingInterval); // Stop loading animation
-
-            if (!response.ok) {
-                const errorData = await response.json().catch(() => ({}));
-                throw new Error(`API Error: ${response.status} ${errorData.error?.message || response.statusText}`);
+        // Check in priority order to handle ties deterministically
+        for (const trait of priority) {
+            if (calculatedScores[trait] > maxVal) {
+                maxVal = calculatedScores[trait];
+                highestTrait = trait;
             }
-
-            const data = await response.json();
-            console.log("Raw API Response:", data);
-
-            // Parsing Logic for Standard Chat API (gpt-4o-mini)
-            if (!data.choices || !data.choices[0] || !data.choices[0].message) {
-                throw new Error("Invalid API Response: 'choices' or 'message' missing.");
-            }
-
-            const contentText = data.choices[0].message.content;
-
-            if (!contentText) {
-                throw new Error("Invalid API Response: Content text is empty.");
-            }
-
-            // Extract JSON Resiliently
-            const jsonMatch = contentText.match(/```json\s*([\s\S]*?)(?:```|$)/) || contentText.match(/```\s*([\s\S]*?)(?:```|$)/);
-            let jsonString = jsonMatch ? jsonMatch[1] : contentText;
-
-            let resultData;
-            try {
-                resultData = JSON.parse(jsonString.trim());
-            } catch (e) {
-                console.warn("JSON Parsing failed. Switching to Demo Data. Error:", e);
-                throw e; // Handled by outer catch
-            }
-
-            globalAnalysisData = resultData; // Save for DB
-
-            // Trigger Auto-save
-            autoSaveToSupabase(resultData, answers);
-
-            renderVisualization(resultData);
-
-        } catch (error) {
-            clearInterval(loadingInterval);
-            console.warn('AI Analysis Failed (Likely Parsing Error or Network):', error);
-            safeShowDemoData();
         }
-    }
 
-    function safeShowDemoData() {
-        const loadingText = document.querySelector('#loading-overlay p.text-xl');
-        if (loadingText) loadingText.textContent = "AI 응답 지연(혹은 데모 모드)으로 데모 데이터를 표시합니다...";
+        // 3. Construct Result Data
+        const archetype = CAT_ARCHETYPES[highestTrait];
 
-        setTimeout(() => {
-            const mockData = {
-                "cat_breed_id": "scholar",
-                "breed_title": "엄근진 냥판사",
-                "sub_title": "빈틈없는 관리자",
-                "one_line_persona": "오차 없는 배식 시간과 흐트러짐 없는 그루밍을 중요시하는 묘생의 판사님입니다.",
-                "tags": ["계획적", "완벽주의", "깔끔"],
-                "main_scores": {
-                    "Extraversion": { "score": 40, "description": "조용하고 신중함" },
-                    "Agreeableness": { "score": 60, "description": "공사는 구분함" },
-                    "Conscientiousness": { "score": 95, "description": "완벽에 가까운 성실함" },
-                    "Neuroticism": { "score": 55, "description": "예민한 편" },
-                    "Openness": { "score": 40, "description": "원칙 고수" }
-                },
-                "compatibility": {
-                    "good": { "id": "healer", "name": "말랑콩떡 테라피냥" },
-                    "bad": { "id": "adventurer", "name": "4차원 우주비행냥" }
-                }
+        // Detailed Scores formatting
+        const detailedScores = {};
+        const traitDescriptions = {
+            'Extraversion': ['조용하고 신중함', '적당히 사교적임', '핵인싸 기질이 다분함'],
+            'Agreeableness': ['자기주장이 확실함', '무던하고 친절함', '모두에게 사랑받는 천사'],
+            'Conscientiousness': ['자유로운 영혼', '적당히 규칙적임', '완벽주의 계획형'],
+            'Neuroticism': ['강철 멘탈', '가끔 예민함', '섬세한 유리 멘탈'],
+            'Openness': ['익숙한 게 최고', '새로운 것도 좋음', '호기심 대장']
+        };
+
+        for (const [trait, score] of Object.entries(calculatedScores)) {
+            let descIndex = 0;
+            if (score > 60) descIndex = 2;
+            else if (score > 40) descIndex = 1;
+
+            detailedScores[trait] = {
+                score: score,
+                description: traitDescriptions[trait][descIndex]
             };
+        }
 
-            globalAnalysisData = mockData;
-            renderVisualization(mockData);
-        }, 1500);
+        const resultData = {
+            cat_breed_id: archetype.id,
+            breed_title: archetype.title,
+            sub_title: archetype.sub_title,
+            one_line_persona: archetype.persona,
+            tags: archetype.tags,
+            main_scores: detailedScores,
+            compatibility: archetype.compatibility,
+            // Sub scores are not really calculated in this simple version, but we can pass mock or just hide the chart
+            // For now, let's just use the main scores as sub scores to prevent errors if visualization needs them
+            sub_scores: { [highestTrait]: { "대표 성향": calculatedScores[highestTrait] } }
+        };
+
+        // Result generation is instant, but add a brief delay for smooth UX
+        await new Promise(resolve => setTimeout(resolve, 600));
+
+        clearInterval(loadingInterval);
+
+        globalAnalysisData = resultData;
+        autoSaveToSupabase(resultData, answers);
+        renderVisualization(resultData);
     }
 
     function renderVisualization(data) {
